@@ -4,6 +4,7 @@ from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, Stri
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+from .models_esp32 import ESP32Command, ESP32Device, ESP32Media  # noqa: F401
 
 
 def utcnow() -> datetime:

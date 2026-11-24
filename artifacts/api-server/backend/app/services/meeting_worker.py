@@ -165,10 +165,15 @@ def _ensure_transcript(db, doc: MeetingDocument) -> str:
         from .voice_identity import identify_speakers_for_user
         from ..models import User
 
-        path = Path(doc.audio_path)
-        if not path.exists():
-            raise RuntimeError(f"Audio file is missing on disk: {doc.audio_path}")
-        stt = transcribe_audio(path)
+        from . import esp32_storage
+        if doc.audio_path.startswith(esp32_storage.PREFIX):
+            with esp32_storage.local_audio(doc.org_id, doc.user_id, doc.audio_path) as path:
+                stt = transcribe_audio(path)
+        else:
+            path = Path(doc.audio_path)
+            if not path.exists():
+                raise RuntimeError("The uploaded audio file is missing.")
+            stt = transcribe_audio(path)
         plain = (stt.get("text") or "").strip()
         uploader = db.get(User, doc.user_id) if doc.user_id else None
         name_map = (

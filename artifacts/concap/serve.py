@@ -31,7 +31,7 @@ PAGES = {
             "dashboard", "booth", "long-capture", "transcribe", "scan",
             "contacts", "conversations", "companies", "integrations",
             "meetings", "imported-meetings", "all-meetings", "quotes",
-            "branding", "brands", "profile", "privacy",
+            "branding", "brands", "profile", "privacy", "esp32",
         )
     },
 }

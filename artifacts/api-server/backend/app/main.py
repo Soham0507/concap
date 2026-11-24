@@ -15,6 +15,7 @@ from fastapi import Depends
 
 from .routers import all_meetings, auth, branding, brands, captures, chatbot, companies, consent, conversations, events, hubspot, imported_meetings, meetings, org, plaud, privacy, quotes, salesforce, scan, search, sessions, transcribe, visitors, voice_profile
 from .routers.auth import require_user
+from .routers import esp32, esp32_agent
 
 logger = logging.getLogger("booth")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -89,7 +90,7 @@ async def _no_cache_static(request: Request, call_next):
         "/dashboard", "/booth", "/long-capture", "/transcribe", "/scan",
         "/contacts", "/companies", "/conversations", "/integrations",
         "/meetings", "/imported-meetings", "/all-meetings", "/quotes", "/branding",
-        "/brands", "/profile", "/privacy",
+        "/brands", "/profile", "/privacy", "/esp32",
     }:
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
@@ -196,6 +197,7 @@ app.include_router(salesforce.public_router)
 app.include_router(imported_meetings.public_router)
 # Same rationale for Plaud's OAuth callback (per-user, authenticated via state).
 app.include_router(plaud.public_router)
+app.include_router(esp32_agent.router)
 
 # Everything else requires a valid bearer token. Each endpoint also takes
 # the current user for org scoping; FastAPI dedups the dependency per request.
@@ -213,6 +215,7 @@ app.include_router(companies.router, dependencies=_protected)
 app.include_router(hubspot.router, dependencies=_protected)
 app.include_router(salesforce.router, dependencies=_protected)
 app.include_router(plaud.router, dependencies=_protected)
+app.include_router(esp32.router, dependencies=_protected)
 app.include_router(meetings.router, dependencies=_protected)
 app.include_router(imported_meetings.router, dependencies=_protected)
 app.include_router(all_meetings.router, dependencies=_protected)
@@ -327,6 +330,10 @@ if frontend_dir.exists():
     @app.get("/privacy")
     def privacy_page() -> FileResponse:
         return FileResponse(frontend_dir / "privacy.html")
+
+    @app.get("/esp32")
+    def esp32_page() -> FileResponse:
+        return FileResponse(frontend_dir / "esp32.html")
 
     # Service Worker and manifest MUST be served from the root scope, not /static/,
     # otherwise the SW can only control /static/* — useless for intercepting /booth

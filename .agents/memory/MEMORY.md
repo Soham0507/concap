@@ -29,3 +29,5 @@
 - [Consent & Privacy score](consent-privacy-score.md) — org-level (no creator user_id), live from analysis.consent; DECLINE counts as consent-requested in numerator (rep still asked).
 - [Frontend theme tokens](frontend-theme-tokens.md) — reskins must consume existing CSS vars (incl semantic --success/--info/--danger); NEVER redefine tokens/hardcode a palette on a container or the light/dark toggle breaks.
 - [Preview access boundary](preview-access-boundary.md) — preview bypass must stay separate from real accounts and must never grant access to the published app.
+- [ESP32 integration scope](esp32-integration-scope.md) — audio, camera and live controls over direct Wi-Fi, without a computer relay; retain local controls and SD originals.
+- [Arduino build environment](arduino-build-environment.md) — the Nix CLI's FHS wrapper cannot run in this container; use its underlying executable for isolated development builds.
