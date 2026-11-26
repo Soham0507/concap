@@ -479,7 +479,7 @@
     if (S.usbFrameUrl) URL.revokeObjectURL(S.usbFrameUrl);
     S.usbFrameUrl = null;
     var img = $("esp-usb-frame"); img.onload = null; img.onerror = null; img.removeAttribute("src"); img.hidden = true; img.alt = "";
-    $("esp-usb-frame-msg").hidden = false; $("esp-usb-frame-msg").textContent = "USB camera is not connected.";
+    $("esp-usb-frame-msg").hidden = false; $("esp-usb-frame-msg").textContent = "Live video will appear here after the board sends its first USB camera frame.";
     if (S.usbAudioCtx) { S.usbAudioCtx.close().catch(function () {}); S.usbAudioCtx = null; }
     S.usbAudioNext = 0;
     $("esp-usb-msg").removeAttribute("data-audio-live");
@@ -524,8 +524,8 @@
         $("esp-usb-frame-msg").textContent = "Waiting for the first camera frame…";
         S.usbHelloTimer = setTimeout(function () {
           if (gen !== S.usbGen || S.usbHello || !S.usbLink) return;
-          $("esp-usb-msg").textContent = "This board's firmware does not send camera/audio over USB yet. Ask your device administrator to prepare it once; end users do not need Arduino IDE.";
-          $("esp-usb-frame-msg").textContent = "USB video is unavailable with the firmware currently on this board.";
+          $("esp-usb-msg").textContent = "The USB port is open, but no Concap camera/audio packets have arrived. This does not mean the camera or microphone is unplugged. Close Arduino Serial Monitor if it is open. If the board still uses the original recorder sketch, ask your device administrator to prepare USB streaming once; end users do not need Arduino IDE.";
+          $("esp-usb-frame-msg").textContent = "USB port open; waiting for video from the ESP32 board.";
         }, 6000);
       }
     } catch (e) {

@@ -87,5 +87,7 @@ test("ESP32 page exposes USB live viewing without device selection", () => {
   assert.ok(admin > consoleStart);
   assert.ok(html.indexOf('id="esp-firmware"') > admin);
   assert.match(html, /end users do not need Arduino IDE/i);
-  assert.match(js, /This board's firmware does not send camera\/audio over USB yet/);
+  assert.match(js, /The USB port is open, but no Concap camera\/audio packets have arrived/);
+  assert.doesNotMatch(html + js, /USB camera is not connected\./);
+  assert.match(html, /after the board sends its first USB camera frame/);
 });
