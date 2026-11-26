@@ -10,7 +10,8 @@
     statusTimer: null, mediaTimer: null, mediaOffset: 0, mediaTotal: 0, media: [],
     viewing: false, listening: false, leaseTimer: null, frameTimer: null, frameUrl: null,
     audioCtx: null, audioTimer: null, audioAfter: null, audioNext: 0, gen: 0,
-    codeTimer: null, codeExpires: null, authGen: 0, audioPrimed: false, commandNotice: null
+    codeTimer: null, codeExpires: null, authGen: 0, audioPrimed: false, commandNotice: null,
+    usbLink: null, usbAudioCtx: null, usbAudioNext: 0, usbFrameUrl: null, usbGen: 0, usbClosing: false
   };
   var MAX_AUDIO_AHEAD = 2.0; // seconds — bounded playback queue
   var ACTION_LABEL = {
@@ -93,6 +94,10 @@
       S.devices = Array.isArray(data.items) ? data.items : [];
       S.canPair = !!data.can_pair;
       $("esp-preview").hidden = S.canPair;
+      $("esp-usb-consent").hidden = !S.canPair;
+      $("esp-usb-connect").hidden = !S.canPair;
+      $("esp-usb-connect").disabled = !S.canPair || !$("esp-usb-permission").checked;
+      if (!S.canPair) $("esp-usb-msg").textContent = "Sign in with your own Concap account to use a connected device.";
       $("esp-pair-form").hidden = !S.canPair;
       if (!S.canPair) { S.devices = []; }
       $("esp-list-status").textContent = S.devices.length ? "" : (S.canPair ? "No boards paired yet." : "Devices are available after you sign in with your own account.");
@@ -418,6 +423,104 @@
     updateLiveButtons(); renewLease(); pollAudio();
   });
 
+  /* ---------- direct USB live view ---------- */
+  function usbFrame(type, payload, gen) {
+    if (gen !== S.usbGen) return;
+    if (type === 1) {
+      if (payload.length < 4 || payload[0] !== 255 || payload[1] !== 216 ||
+          payload[payload.length - 2] !== 255 || payload[payload.length - 1] !== 217) return;
+      var url = URL.createObjectURL(new Blob([payload], { type: "image/jpeg" }));
+      var img = $("esp-usb-frame"), old = S.usbFrameUrl;
+      img.onload = function () { if (old) URL.revokeObjectURL(old); };
+      img.onerror = function () { URL.revokeObjectURL(url); };
+      S.usbFrameUrl = url; img.src = url; img.alt = "Live camera preview from the USB-connected ESP32-CAM";
+      img.hidden = false; $("esp-usb-frame-msg").hidden = true;
+      return;
+    }
+    if (type === 2) { playUsbPcm(payload); return; }
+    if (type === 3) {
+      try {
+        var status = JSON.parse(new TextDecoder().decode(payload));
+        var available = [];
+        if (status.camera === true) available.push("camera ready");
+        if (status.microphone === true) available.push("microphone ready");
+        $("esp-usb-msg").textContent = available.length ? "USB connected · " + available.join(" · ") : "USB connected, but the board reports no camera or microphone.";
+      } catch (_) { $("esp-usb-msg").textContent = "USB connected. Waiting for camera and microphone status…"; }
+    }
+  }
+  function playUsbPcm(payload) {
+    var ctx = S.usbAudioCtx;
+    if (!ctx || payload.length < 2 || payload.length % 2 !== 0) return;
+    var samples = payload.length / 2, view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+    var audio = ctx.createBuffer(1, samples, 16000), channel = audio.getChannelData(0);
+    for (var i = 0; i < samples; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
+    var now = ctx.currentTime;
+    if (S.usbAudioNext < now + 0.03) S.usbAudioNext = now + 0.08;
+    if (S.usbAudioNext - now > 1.0) return;
+    var source = ctx.createBufferSource(); source.buffer = audio; source.connect(ctx.destination);
+    source.start(S.usbAudioNext); S.usbAudioNext += audio.duration;
+    if ($("esp-usb-msg").getAttribute("data-audio-live") !== "true") {
+      $("esp-usb-msg").setAttribute("data-audio-live", "true");
+      $("esp-usb-msg").textContent += " · live audio playing";
+    }
+  }
+  function clearUsbMedia() {
+    if (S.usbFrameUrl) URL.revokeObjectURL(S.usbFrameUrl);
+    S.usbFrameUrl = null;
+    var img = $("esp-usb-frame"); img.onload = null; img.onerror = null; img.removeAttribute("src"); img.hidden = true; img.alt = "";
+    $("esp-usb-frame-msg").hidden = false; $("esp-usb-frame-msg").textContent = "USB camera is not connected.";
+    if (S.usbAudioCtx) { S.usbAudioCtx.close().catch(function () {}); S.usbAudioCtx = null; }
+    S.usbAudioNext = 0;
+    $("esp-usb-msg").removeAttribute("data-audio-live");
+  }
+  async function stopUsbLive(message) {
+    S.usbGen++;
+    var link = S.usbLink; S.usbLink = null; S.usbClosing = true;
+    clearUsbMedia();
+    $("esp-usb-pill").textContent = "Not connected"; $("esp-usb-pill").className = "esp-pill off";
+    $("esp-usb-permission").checked = false;
+    $("esp-usb-connect").disabled = !S.canPair;
+    $("esp-usb-disconnect").hidden = true;
+    $("esp-usb-permission").disabled = false;
+    if (message) $("esp-usb-msg").textContent = message;
+    if (link) await link.disconnect();
+    S.usbClosing = false;
+  }
+  $("esp-usb-connect").addEventListener("click", async function () {
+    if (!S.canPair) { $("esp-usb-msg").textContent = "Sign in with your own Concap account to use a connected device."; return; }
+    if (!$("esp-usb-permission").checked) { $("esp-usb-msg").textContent = "Confirm that you have permission before opening the camera or microphone."; $("esp-usb-permission").focus(); return; }
+    if (!window.ConcapESP32Usb || !navigator.serial) { $("esp-usb-msg").textContent = "Direct USB live view needs Chrome or Edge on a desktop computer, on a secure site."; return; }
+    var b = this, gen = ++S.usbGen;
+    b.disabled = true; $("esp-usb-msg").textContent = "Choose the ESP32-CAM USB port in the browser dialog…";
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) throw new Error("This browser cannot play live audio.");
+      S.usbAudioCtx = new Ctx();
+      var connectPromise = window.ConcapESP32Usb.connect(function (type, payload) { usbFrame(type, payload, gen); }, function (error) {
+        if (gen === S.usbGen && !S.usbClosing) stopUsbLive(error ? "USB connection ended: " + error.message : "USB connection ended.");
+      });
+      S.usbAudioCtx.resume().catch(function () {});
+      var link = await connectPromise;
+      if (gen !== S.usbGen) { await link.disconnect(); return; }
+      S.usbLink = link;
+      $("esp-usb-pill").textContent = "Connected"; $("esp-usb-pill").className = "esp-pill on";
+      $("esp-usb-disconnect").hidden = false;
+      $("esp-usb-permission").disabled = true;
+      $("esp-usb-msg").textContent = "USB connected. Waiting for camera and microphone…";
+      $("esp-usb-frame-msg").textContent = "Waiting for the first camera frame…";
+    } catch (e) {
+      if (gen === S.usbGen) {
+        clearUsbMedia();
+        $("esp-usb-msg").textContent = e && e.name === "NotFoundError" ? "No USB port was selected." : "Could not connect to USB: " + (e.message || "unknown error");
+      }
+    } finally { if (gen === S.usbGen) b.disabled = false; }
+  });
+  $("esp-usb-disconnect").addEventListener("click", function () { stopUsbLive("USB live view disconnected."); });
+  $("esp-usb-permission").addEventListener("change", function () {
+    $("esp-usb-connect").disabled = !this.checked || !S.canPair;
+  });
+  $("esp-usb-connect").disabled = !S.canPair || !$("esp-usb-permission").checked;
+
   /* ---------- media ---------- */
   function scheduleMedia(ms) { clearTimeout(S.mediaTimer); S.mediaTimer = setTimeout(function () { loadMedia(true); }, ms); }
   async function loadMedia(quiet) {
@@ -496,14 +599,22 @@
   });
   $("esp-reload").addEventListener("click", function () { alertMsg(""); loadDevices(); });
 
-  function teardown() { stopLive(); clearTimeout(S.statusTimer); clearTimeout(S.mediaTimer); hideCode(); }
+  function teardown() { stopLive(); stopUsbLive("USB live view stopped."); clearTimeout(S.statusTimer); clearTimeout(S.mediaTimer); hideCode(); }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { stopLive(); clearTimeout(S.statusTimer); clearTimeout(S.mediaTimer); }
+    if (document.hidden) { stopLive(); stopUsbLive("USB live view stopped because this tab was hidden."); clearTimeout(S.statusTimer); clearTimeout(S.mediaTimer); }
     else if (S.sel) { refreshDevice(); loadMedia(true); }
   });
   window.addEventListener("pagehide", teardown);
-  window.addEventListener("auth-changed", function () { teardown(); S.gen++; S.authGen++; });
-  var logout = $("auth-logout"); if (logout) logout.addEventListener("click", teardown, true);
+  window.addEventListener("auth-changed", function () {
+    teardown(); S.gen++; S.authGen++; S.canPair = false; S.devices = [];
+    $("esp-usb-consent").hidden = true; $("esp-usb-connect").hidden = true;
+    $("esp-usb-permission").checked = false; $("esp-preview").hidden = false;
+    renderList(); loadDevices();
+  });
+  var logout = $("auth-logout"); if (logout) logout.addEventListener("click", function () {
+    teardown(); S.canPair = false; $("esp-usb-consent").hidden = true; $("esp-usb-connect").hidden = true;
+    $("esp-usb-permission").checked = false; $("esp-preview").hidden = false;
+  }, true);
 
   renderDevice(); updateLiveButtons();
   loadDevices();

@@ -32,15 +32,116 @@ static Preferences ccPrefs;
 static SemaphoreHandle_t ccStateMutex;
 static StreamBufferHandle_t ccAudioBuffer;
 static StaticStreamBuffer_t ccAudioStreamState;
+static StreamBufferHandle_t ccUsbAudioBuffer;
+static StaticStreamBuffer_t ccUsbAudioStreamState;
+static uint8_t *ccUsbPendingFrame = nullptr;
+static size_t ccUsbPendingFrameLength = 0;
 static String ccOrigin, ccToken, ccPairOrigin, ccPairCode;
 static String ccAckId, ccAckError;
 static bool ccAckOk = false;
-static volatile bool ccUploading = false, ccListen = false;
+static volatile bool ccUploading = false, ccListen = false, ccUsbStreamRequested = false;
 static volatile bool ccRefreshFiles = true;
 static bool ccFilesTruncated = false;
 static String ccFilesJson = "[]", ccSerialLine;
 static const char *CC_FIRMWARE = "concap-esp32-1";
 static bool ccSerialOverflow = false;
+static uint32_t ccUsbLastFrameMs = 0;
+
+static bool ccUsbSendPacket(uint8_t type, const uint8_t *payload, size_t length) {
+  if (!Serial.dtr() || length > (type == 1 ? 512 * 1024 : type == 2 ? 8192 : 256)) return false;
+  uint8_t header[9] = {'C', 'C', 'A', 'P', type,
+    static_cast<uint8_t>(length), static_cast<uint8_t>(length >> 8),
+    static_cast<uint8_t>(length >> 16), static_cast<uint8_t>(length >> 24)};
+  if (Serial.write(header, sizeof(header)) != sizeof(header)) return false;
+  size_t offset = 0;
+  while (offset < length) {
+    if (!Serial.dtr()) return false;
+    size_t amount = length - offset;
+    if (amount > 4096) amount = 4096;
+    size_t written = Serial.write(payload + offset, amount);
+    if (!written) return false;
+    offset += written;
+  }
+  return true;
+}
+
+static void ccUsbStopStream() {
+  ccUsbStreamRequested = false;
+  if (ccUsbAudioBuffer) xStreamBufferReset(ccUsbAudioBuffer);
+  uint8_t *pending = nullptr;
+  if (ccStateMutex && xSemaphoreTake(ccStateMutex, portMAX_DELAY) == pdTRUE) {
+    pending = ccUsbPendingFrame;
+    ccUsbPendingFrame = nullptr;
+    ccUsbPendingFrameLength = 0;
+    xSemaphoreGive(ccStateMutex);
+  }
+  if (pending) free(pending);
+}
+
+static void ccUsbLiveLoop() {
+  if (!Serial.dtr()) {
+    if (ccUsbStreamRequested) ccUsbStopStream();
+    return;
+  }
+  if (!ccUsbStreamRequested) return;
+
+  if (ccUsbAudioBuffer && micOk) {
+    uint8_t audio[2048];
+    size_t length = xStreamBufferReceive(ccUsbAudioBuffer, audio, sizeof(audio), 0);
+    length &= ~size_t(1);
+    if (length && !ccUsbSendPacket(2, audio, length)) { ccUsbStopStream(); return; }
+  }
+
+  if (vidRec) {
+    uint8_t *frame = nullptr;
+    size_t frameLength = 0;
+    if (ccStateMutex && xSemaphoreTake(ccStateMutex, 0) == pdTRUE) {
+      frame = ccUsbPendingFrame; frameLength = ccUsbPendingFrameLength;
+      ccUsbPendingFrame = nullptr; ccUsbPendingFrameLength = 0;
+      xSemaphoreGive(ccStateMutex);
+    }
+    if (frame) {
+      bool sent = ccUsbSendPacket(1, frame, frameLength);
+      free(frame);
+      if (!sent) ccUsbStopStream();
+    }
+    return;
+  }
+  if (!camOk || millis() - ccUsbLastFrameMs < 200) return;
+  ccUsbLastFrameMs = millis();
+  uint8_t *copy = nullptr;
+  size_t length = 0;
+  {
+    ConcapControlGuard guard;
+    camera_fb_t *frame = camOk && !camReinit ? grabValid() : nullptr;
+    if (frame) {
+      if (frame->len && frame->len <= 512 * 1024) {
+        copy = static_cast<uint8_t *>(ps_malloc(frame->len));
+        if (copy) { length = frame->len; memcpy(copy, frame->buf, length); }
+      }
+      esp_camera_fb_return(frame);
+    }
+  }
+  if (copy) {
+    bool sent = ccUsbSendPacket(1, copy, length);
+    free(copy);
+    if (!sent) ccUsbStopStream();
+  }
+}
+
+void concapVideoFrame(const uint8_t *data, size_t length) {
+  if (!ccUsbStreamRequested || !Serial.dtr() || !vidRec || !data ||
+      !length || length > 512 * 1024 || millis() - ccUsbLastFrameMs < 200) return;
+  uint8_t *copy = static_cast<uint8_t *>(ps_malloc(length));
+  if (!copy) return;
+  memcpy(copy, data, length);
+  if (!ccStateMutex || xSemaphoreTake(ccStateMutex, 0) != pdTRUE) { free(copy); return; }
+  uint8_t *old = ccUsbPendingFrame;
+  ccUsbPendingFrame = copy; ccUsbPendingFrameLength = length;
+  ccUsbLastFrameMs = millis();
+  xSemaphoreGive(ccStateMutex);
+  if (old) free(old);
+}
 
 static void ccCredentials(String &origin, String &token) {
   xSemaphoreTake(ccStateMutex, portMAX_DELAY);
@@ -336,6 +437,8 @@ void concapPrepare() {
   (void)concapControlMutex();
   uint8_t *storage = static_cast<uint8_t *>(ps_malloc(64001));
   ccAudioBuffer = storage ? xStreamBufferCreateStatic(64001, 1, storage, &ccAudioStreamState) : nullptr;
+  uint8_t *usbStorage = static_cast<uint8_t *>(ps_malloc(32769));
+  ccUsbAudioBuffer = usbStorage ? xStreamBufferCreateStatic(32769, 1, usbStorage, &ccUsbAudioStreamState) : nullptr;
   ccOrigin = ccPrefs.getString("origin", ""); ccToken = ccPrefs.getString("token", "");
   if (ccPrefs.getString("hotspot", "").length() < 8) {
     uint8_t random[16]; esp_fill_random(random, sizeof random);
@@ -357,6 +460,7 @@ void concapBegin() {
 }
 void concapAudioSamples(const uint8_t *samples, size_t length) {
   if (ccListen && ccAudioBuffer) xStreamBufferSend(ccAudioBuffer, samples, length, 0);
+  if (ccUsbStreamRequested && ccUsbAudioBuffer) xStreamBufferSend(ccUsbAudioBuffer, samples, length, 0);
 }
 void concapLoop() {
   while (Serial.available()) {
@@ -371,7 +475,21 @@ void concapLoop() {
     bool valid = !ccSerialOverflow && !deserializeJson(input, ccSerialLine);
     ccSerialLine = ""; ccSerialOverflow = false;
     if (!valid) { Serial.println("Invalid setup JSON. No values were echoed."); continue; }
-    if (input["wifi_ssid"].is<String>() && input["wifi_password"].is<String>()) {
+    if (input["concap_usb_stream"].is<String>()) {
+      String command = input["concap_usb_stream"].as<String>();
+      if (command == "start" && Serial.dtr()) {
+        ccUsbStopStream();
+        ccUsbStreamRequested = true;
+        ccUsbLastFrameMs = 0;
+        char status[112];
+        int length = snprintf(status, sizeof(status),
+          "{\"camera\":%s,\"microphone\":%s}",
+          camOk ? "true" : "false", (micOk && ccUsbAudioBuffer) ? "true" : "false");
+        if (length > 0 && length < static_cast<int>(sizeof(status)))
+          ccUsbSendPacket(3, reinterpret_cast<const uint8_t *>(status), static_cast<size_t>(length));
+      } else if (command == "stop") ccUsbStopStream();
+      else Serial.println("Invalid USB live-view command.");
+    } else if (input["wifi_ssid"].is<String>() && input["wifi_password"].is<String>()) {
       String ssid = input["wifi_ssid"], password = input["wifi_password"];
       if (ssid.length() && ssid.length() <= 32 && password.length() <= 63) {
         ccPrefs.putString("ssid", ssid); ccPrefs.putString("wifi", password);
@@ -398,4 +516,5 @@ void concapLoop() {
     } else Serial.println("Unknown setup command. No values were echoed.");
     input.clear();
   }
+  ccUsbLiveLoop();
 }

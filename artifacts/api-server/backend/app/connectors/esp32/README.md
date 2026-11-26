@@ -1,4 +1,4 @@
-# Concap ESP32-CAM — direct Wi-Fi
+# Concap ESP32-CAM — direct USB and Wi-Fi
 
 This add-on targets the uploaded **ESP32-S3 Cam Recorder** sketch, configured for
 the Seeed XIAO ESP32S3 Sense with its camera, microphone and SD card. It preserves
@@ -12,6 +12,7 @@ is not a drop-in substitute.
 - Audio recording, video recording, both together, camera settings and snapshots.
 - Camera preview (periodic JPEG frames, not high-frame-rate video calling).
 - Buffered 16 kHz mono live microphone listening while explicitly enabled.
+- Direct USB live camera and microphone streaming to the website over USB serial.
 - SD file listing and manual, checksum-verified cloud transfers.
 - JPEG snapshots captured remotely are copied to private storage automatically.
 - Completed audio can be explicitly submitted for transcription and meeting
@@ -41,9 +42,12 @@ CA bundle used for HTTPS verification; do not remove the version check or use
    Original files or secrets are not sent to Concap by this utility.
 2. Open `ConcapESP32/ConcapESP32.ino` in Arduino IDE. Select the same correct board,
    USB port and flash settings that worked for your existing recorder. For XIAO
-   ESP32S3 Sense enable **OPI PSRAM**, and select a partition with enough app space
-   (for example Huge APP). Do not change the pin map unless your board differs.
-3. Compile and upload once. In USB Serial Monitor select **115200 baud** and a
+  ESP32S3 Sense enable **OPI PSRAM** and **USB CDC On Boot**, and select a
+  partition with enough app space (for example Huge APP). Do not change the pin
+  map unless your board differs.
+3. Compile and upload once. **USB live viewing works without Wi-Fi setup or
+   pairing** after this flash. To add cloud controls and SD-card uploads, continue
+   with optional Wi-Fi setup. In USB Serial Monitor select **115200 baud** and a
    newline line ending. Configure Wi-Fi using one JSON line:
    ```
    {"wifi_ssid":"<your Wi-Fi name>","wifi_password":"<your Wi-Fi password>"}
@@ -51,7 +55,7 @@ CA bundle used for HTTPS verification; do not remove the version check or use
    Enter real values **only on your own computer's private USB Serial Monitor**,
    not in Concap, chat, screenshots or source control. The board saves its settings
    locally and restarts. Setup values are not echoed by this add-on.
-4. Visit **Integrations → ESP32-CAM → Open device controls** on Concap. Sign into
+4. For cloud controls, visit **Integrations → ESP32-CAM → Open device controls** on Concap. Sign into
    your own account, add a device and confirm permission to transfer/process its
    audio and images. Copy the one-time setup line shown there and send it through
    USB Serial Monitor:
@@ -70,12 +74,20 @@ For everyday use, publish Concap and pair against that site's URL.
 
 ## Use from Concap
 
+- **Direct USB live view:** plug the flashed board into the computer, close
+  Arduino Serial Monitor, open **Integrations → ESP32-CAM**, confirm permission
+  and choose **Connect USB for live view**. The browser asks which USB serial
+  port to open; select the board. This live view does not require Wi-Fi or cloud
+  pairing and does not record or save the feed. It requires a secure site and
+  desktop Chrome or Edge with Web Serial support. Disconnect from the page before
+  unplugging the board.
 - Select your device, confirm camera/microphone/SD status, then start and stop
   audio/video as needed. The UI shows recording only after the board reports it.
 - Explicitly enable camera preview or live listening. Viewing leases stop when
   the tab is hidden and expire after fifteen seconds without renewal. Live
-  buffers expire and are not written to cloud storage. Slow Wi-Fi may cause
-  delay, dropped frames or gaps; this is not a realtime video-call service.
+  buffers expire and are not written to cloud storage. Wi-Fi preview is periodic
+  JPEG with buffered audio. USB preview is low-rate JPEG with buffered audio;
+  neither mode is a full-rate video-call service.
 - Refresh the SD list after recording. Choose **Upload** for a completed file,
   then wait for **Saved** in the cloud library. Transferring a file currently
   being recorded is rejected. Snapshots are saved on SD before their cloud

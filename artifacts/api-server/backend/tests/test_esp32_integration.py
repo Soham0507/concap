@@ -375,6 +375,7 @@ def test_installer_strips_embedded_passwords_and_preserves_original():
 void setup() { startServers(); }
 void loop() { delay(1000); }
 static void audioTask(void *) { size_t bytes = cnt * 2; }
+static void videoTask(void *) { bool ok = avi.addFrame(fb->buf, fb->len); }
 static esp_err_t h_rec(httpd_req_t *r) { return 0; }
 static esp_err_t h_cam(httpd_req_t *r) { return 0; }
 static esp_err_t h_snap(httpd_req_t *r) { return 0; }
@@ -387,5 +388,6 @@ static esp_err_t h_autotune(httpd_req_t *r) { return 0; }
     assert updated.count("ConcapControlGuard concapGuard;") == 4
     assert '#include "concap_cloud.h"' in updated
     assert "concapAudioSamples(reinterpret_cast<const uint8_t *>(buf), bytes);" in updated
+    assert "concapVideoFrame(fb->buf, fb->len);" in updated
     with pytest.raises(ValueError):
         module.patch(updated)

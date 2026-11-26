@@ -1,4 +1,4 @@
-# ESP32-CAM direct Wi-Fi integration
+# ESP32-CAM direct USB and Wi-Fi integration
 
 This extends Concap's existing Python/FastAPI and static HTML app. Browser calls
 use the existing authenticated `fetch` patch from `/static/auth.js`. No external
@@ -89,9 +89,10 @@ clicking, so remind the user to obtain permission beforehand. Pairing asks the
 user to confirm permission to transfer/process audio and images.
 
 One-time setup: download the add-on ZIP, run its patch utility on the user's local
-copy of the supplied sketch (or follow manual instructions), flash using Arduino
-IDE and configure Wi-Fi/pairing through the board's local USB Serial Monitor.
-Everyday operation uses Concap over direct Wi-Fi, with no nearby computer needed.
+copy of the supplied sketch (or follow manual instructions), and flash using
+Arduino IDE. USB live view works after this flash without Wi-Fi setup or cloud
+pairing. Configure Wi-Fi/pairing through the board's local USB Serial Monitor
+only for cloud controls, SD uploads and remote access.
 The firmware add-on verifies HTTPS certificates; it does not expose inbound ports
 or require port forwarding. Tokens are hashed server-side; the physical device
 stores its own credential in NVS, so the device must be physically trusted.
@@ -100,6 +101,20 @@ current origin and one-time pairing code:
 `{"concap_url":"https://your-published-site","pairing_code":"<one-time code>"}`
 Do not collect Wi-Fi passwords in Concap or include sample passwords in UI.
 Do not claim flashing or physical-device verification is complete.
+
+## Direct USB live view
+
+The firmware add-on also accepts `{"concap_usb_stream":"start"}` and
+`{"concap_usb_stream":"stop"}` over USB CDC serial. Live packets are framed as
+`CCAP` + one-byte type + uint32 little-endian payload length + payload. Type 1
+is JPEG (max 512 KiB), type 2 is 16 kHz mono PCM16 little-endian (max 8 KiB),
+and type 3 is a short JSON camera/microphone status (max 256 bytes). The browser
+validates packet type, size, image markers and audio alignment before rendering.
+USB streaming is local to the open browser tab; it does not pair, record, upload
+or save media. It requires a user-selected USB serial port in a supported desktop
+browser and stops when the tab hides or the port disconnects.
+The firmware must be built with USB CDC enabled (for XIAO ESP32S3, Arduino IDE
+**USB CDC On Boot: Enabled**) so `Serial` uses the native USB port.
 
 ## Device API: `/api/esp32-agent`
 

@@ -27,6 +27,7 @@ void concapPrepare();
 void concapBegin();
 void concapLoop();
 void concapAudioSamples(const uint8_t *, size_t);
+void concapVideoFrame(const uint8_t *, size_t);
 String concapWifiSsid();
 String concapWifiPassword();
 String concapHotspotPassword();
@@ -51,6 +52,7 @@ def patch(source: str) -> str:
         (r"(void\s+loop\s*\(\s*\)\s*\{)", r"\1\n  concapLoop();"),
         (r"(\bstartServers\(\);)", r"\1\n  concapBegin();"),
         (r"(size_t bytes = cnt \* 2;)", r"\1\n    concapAudioSamples(reinterpret_cast<const uint8_t *>(buf), bytes);"),
+        (r"(bool ok = avi\.addFrame\(fb->buf, fb->len\);)", r"\1\n      concapVideoFrame(fb->buf, fb->len);"),
     ]
     for expression, replacement in hooks:
         source, count = re.subn(expression, replacement, source)

@@ -36,9 +36,9 @@
       <nav class="esp-crumb" aria-label="Breadcrumb"><a href="/integrations">Integrations</a> <span aria-hidden="true">/</span> <span>ESP32-CAM</span></nav>
       <header class="esp-head">
         <div>
-          <p class="esp-eyebrow">Booth hardware · direct Wi-Fi</p>
+          <p class="esp-eyebrow">Booth hardware · USB live view + Wi-Fi controls</p>
           <h1>ESP32-CAM</h1>
-          <p class="muted esp-lede">Pair your own board, see what it actually reports, and send recording commands. Concap shows only device-confirmed state — a sent command is not a recording until the board says so.</p>
+          <p class="muted esp-lede">Connect by USB for a live camera and microphone preview, or pair over Wi-Fi for remote controls and SD-card uploads. Concap shows only device-confirmed recording state.</p>
         </div>
         <button id="esp-firmware" type="button" class="secondary">Download firmware add-on</button>
       </header>
@@ -75,6 +75,29 @@
         </aside>
 
         <section class="esp-main" aria-live="off">
+          <section id="esp-usb-live" class="card esp-usb" aria-labelledby="esp-usb-title">
+            <div class="esp-usb-head">
+              <div>
+                <h2 id="esp-usb-title">Connect ESP32 by USB</h2>
+                <p class="muted esp-small-text">Plug in the board and show its camera and microphone directly in this tab. No Wi-Fi setup or device pairing is needed for live view. The live feed is not recorded or saved.</p>
+              </div>
+              <span id="esp-usb-pill" class="esp-pill off" role="status" aria-live="polite">Not connected</span>
+            </div>
+            <label id="esp-usb-consent" class="esp-check esp-usb-consent">
+              <input type="checkbox" id="esp-usb-permission" />
+              <span>I have permission to view and listen to this device. USB live view stays in this tab and is not saved.</span>
+            </label>
+            <div class="button-row">
+              <button type="button" id="esp-usb-connect">Connect USB for live view</button>
+              <button type="button" id="esp-usb-disconnect" class="secondary" hidden>Disconnect USB</button>
+            </div>
+            <p id="esp-usb-msg" class="muted esp-small-text" role="status" aria-live="polite">Requires a one-time firmware update and Chrome or Edge on desktop. Close Arduino Serial Monitor before connecting.</p>
+            <div class="esp-frame" id="esp-usb-frame-wrap">
+              <img id="esp-usb-frame" alt="" hidden />
+              <p id="esp-usb-frame-msg" class="muted">USB camera is not connected.</p>
+            </div>
+          </section>
+
           <section id="esp-code" class="card esp-code" hidden aria-labelledby="esp-code-title" tabindex="-1">
             <h2 id="esp-code-title">One-time pairing code</h2>
             <p class="muted">Shown once, kept only in this tab. It expires <span id="esp-code-exp"></span>. Enter it through the board's local USB Serial Monitor after flashing.</p>
@@ -184,9 +207,9 @@
           <details class="card esp-setup">
             <summary>One-time setup</summary>
             <ol>
-              <li>Download the firmware add-on ZIP. It contains the cloud add-on, a patch utility and written instructions. It contains no Wi-Fi passwords.</li>
+              <li>Download the firmware add-on ZIP. It contains direct USB live view as well as the cloud add-on, a patch utility and written instructions. It contains no Wi-Fi passwords.</li>
               <li>Run the patch utility on your local copy of the supplied ESP32-CAM sketch, or follow the manual instructions.</li>
-              <li>Flash the board once using Arduino IDE. This step is still required; Concap cannot flash it for you.</li>
+              <li>Flash the board once using Arduino IDE. This step is still required; Concap cannot flash it for you. After flashing, USB live view can work without Wi-Fi pairing.</li>
               <li>Open the board's local USB Serial Monitor and enter your Wi-Fi details and the one-time setup command. Wi-Fi passwords are never entered into Concap.</li>
               <li>After that, the board talks to Concap over direct Wi-Fi with HTTPS certificate checks and no inbound ports — no nearby computer needed.</li>
             </ol>
@@ -196,6 +219,7 @@
       </div>
     </main>
   </div>
+  <script src="/static/esp32-usb.js"></script>
   <script src="/static/esp32.js"></script>
 </body>
 </html>
