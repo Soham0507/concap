@@ -76,10 +76,16 @@ test("Web Serial opens the selected port, requests DTR, and sends bounded start/
 
 test("ESP32 page exposes USB live viewing without device selection", () => {
   const html = fs.readFileSync(path.join(__dirname, "../frontend/esp32.html"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "../frontend/esp32.js"), "utf8");
   const usb = html.indexOf('id="esp-usb-live"');
   const consoleStart = html.indexOf('id="esp-console"');
   assert.ok(usb >= 0 && usb < consoleStart);
   assert.match(html, /id="esp-usb-permission"/);
   assert.match(html, /id="esp-usb-connect"/);
   assert.match(html, /live feed is not recorded or saved/);
+  const admin = html.indexOf("For device administrators: prepare firmware once");
+  assert.ok(admin > consoleStart);
+  assert.ok(html.indexOf('id="esp-firmware"') > admin);
+  assert.match(html, /end users do not need Arduino IDE/i);
+  assert.match(js, /This board's firmware does not send camera\/audio over USB yet/);
 });

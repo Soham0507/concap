@@ -11,7 +11,8 @@
     viewing: false, listening: false, leaseTimer: null, frameTimer: null, frameUrl: null,
     audioCtx: null, audioTimer: null, audioAfter: null, audioNext: 0, gen: 0,
     codeTimer: null, codeExpires: null, authGen: 0, audioPrimed: false, commandNotice: null,
-    usbLink: null, usbAudioCtx: null, usbAudioNext: 0, usbFrameUrl: null, usbGen: 0, usbClosing: false
+    usbLink: null, usbAudioCtx: null, usbAudioNext: 0, usbFrameUrl: null, usbGen: 0,
+    usbClosing: false, usbHello: false, usbHelloTimer: null
   };
   var MAX_AUDIO_AHEAD = 2.0; // seconds — bounded playback queue
   var ACTION_LABEL = {
@@ -424,11 +425,16 @@
   });
 
   /* ---------- direct USB live view ---------- */
+  function confirmUsbFirmware() {
+    S.usbHello = true;
+    clearTimeout(S.usbHelloTimer); S.usbHelloTimer = null;
+  }
   function usbFrame(type, payload, gen) {
     if (gen !== S.usbGen) return;
     if (type === 1) {
       if (payload.length < 4 || payload[0] !== 255 || payload[1] !== 216 ||
           payload[payload.length - 2] !== 255 || payload[payload.length - 1] !== 217) return;
+      if (!S.usbHello) { confirmUsbFirmware(); $("esp-usb-msg").textContent = "USB camera is live."; }
       var url = URL.createObjectURL(new Blob([payload], { type: "image/jpeg" }));
       var img = $("esp-usb-frame"), old = S.usbFrameUrl;
       img.onload = function () { if (old) URL.revokeObjectURL(old); };
@@ -437,8 +443,13 @@
       img.hidden = false; $("esp-usb-frame-msg").hidden = true;
       return;
     }
-    if (type === 2) { playUsbPcm(payload); return; }
+    if (type === 2) {
+      if (payload.length < 2 || payload.length % 2 !== 0) return;
+      if (!S.usbHello) { confirmUsbFirmware(); $("esp-usb-msg").textContent = "USB microphone is live."; }
+      playUsbPcm(payload); return;
+    }
     if (type === 3) {
+      confirmUsbFirmware();
       try {
         var status = JSON.parse(new TextDecoder().decode(payload));
         var available = [];
@@ -475,6 +486,7 @@
   }
   async function stopUsbLive(message) {
     S.usbGen++;
+    clearTimeout(S.usbHelloTimer); S.usbHelloTimer = null; S.usbHello = false;
     var link = S.usbLink; S.usbLink = null; S.usbClosing = true;
     clearUsbMedia();
     $("esp-usb-pill").textContent = "Not connected"; $("esp-usb-pill").className = "esp-pill off";
@@ -491,6 +503,7 @@
     if (!$("esp-usb-permission").checked) { $("esp-usb-msg").textContent = "Confirm that you have permission before opening the camera or microphone."; $("esp-usb-permission").focus(); return; }
     if (!window.ConcapESP32Usb || !navigator.serial) { $("esp-usb-msg").textContent = "Direct USB live view needs Chrome or Edge on a desktop computer, on a secure site."; return; }
     var b = this, gen = ++S.usbGen;
+    S.usbHello = false; clearTimeout(S.usbHelloTimer);
     b.disabled = true; $("esp-usb-msg").textContent = "Choose the ESP32-CAM USB port in the browser dialog…";
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -506,8 +519,15 @@
       $("esp-usb-pill").textContent = "Connected"; $("esp-usb-pill").className = "esp-pill on";
       $("esp-usb-disconnect").hidden = false;
       $("esp-usb-permission").disabled = true;
-      $("esp-usb-msg").textContent = "USB connected. Waiting for camera and microphone…";
-      $("esp-usb-frame-msg").textContent = "Waiting for the first camera frame…";
+      if (!S.usbHello) {
+        $("esp-usb-msg").textContent = "USB connected. Checking the board…";
+        $("esp-usb-frame-msg").textContent = "Waiting for the first camera frame…";
+        S.usbHelloTimer = setTimeout(function () {
+          if (gen !== S.usbGen || S.usbHello || !S.usbLink) return;
+          $("esp-usb-msg").textContent = "This board's firmware does not send camera/audio over USB yet. Ask your device administrator to prepare it once; end users do not need Arduino IDE.";
+          $("esp-usb-frame-msg").textContent = "USB video is unavailable with the firmware currently on this board.";
+        }, 6000);
+      }
     } catch (e) {
       if (gen === S.usbGen) {
         clearUsbMedia();
@@ -593,7 +613,7 @@
       var r = await api("/firmware", { raw: true });
       var fw = await r.blob(); if (auth !== S.authGen) return;
       saveBlob(fw, filenameFrom(r, "concap-esp32-addon.zip"));
-      alertMsg("Add-on downloaded. One-time Arduino IDE flashing is still required, and this hardware has not been verified from Concap.", true);
+      alertMsg("Administrator firmware package downloaded. A device administrator must apply it once; end users do not need Arduino IDE. Physical hardware has not been verified here.", true);
     } catch (e) { if (auth === S.authGen) alertMsg("Firmware download failed: " + e.message); }
     finally { b.disabled = false; }
   });

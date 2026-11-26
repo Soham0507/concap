@@ -38,9 +38,8 @@
         <div>
           <p class="esp-eyebrow">Booth hardware · USB live view + Wi-Fi controls</p>
           <h1>ESP32-CAM</h1>
-          <p class="muted esp-lede">Connect by USB for a live camera and microphone preview, or pair over Wi-Fi for remote controls and SD-card uploads. Concap shows only device-confirmed recording state.</p>
+          <p class="muted esp-lede">Connect a Concap-ready board by USB for a live camera and microphone preview. Pair over Wi-Fi only when you need remote controls and SD-card uploads.</p>
         </div>
-        <button id="esp-firmware" type="button" class="secondary">Download firmware add-on</button>
       </header>
 
       <div id="esp-alert" class="esp-alert" role="alert" hidden></div>
@@ -79,7 +78,7 @@
             <div class="esp-usb-head">
               <div>
                 <h2 id="esp-usb-title">Connect ESP32 by USB</h2>
-                <p class="muted esp-small-text">Plug in the board and show its camera and microphone directly in this tab. No Wi-Fi setup or device pairing is needed for live view. The live feed is not recorded or saved.</p>
+                <p class="muted esp-small-text">Plug in a Concap-ready board, choose its USB port, and view the camera and microphone here. No Wi-Fi setup or device pairing is needed. The live feed is not recorded or saved.</p>
               </div>
               <span id="esp-usb-pill" class="esp-pill off" role="status" aria-live="polite">Not connected</span>
             </div>
@@ -91,7 +90,7 @@
               <button type="button" id="esp-usb-connect">Connect USB for live view</button>
               <button type="button" id="esp-usb-disconnect" class="secondary" hidden>Disconnect USB</button>
             </div>
-            <p id="esp-usb-msg" class="muted esp-small-text" role="status" aria-live="polite">Requires a one-time firmware update and Chrome or Edge on desktop. Close Arduino Serial Monitor before connecting.</p>
+            <p id="esp-usb-msg" class="muted esp-small-text" role="status" aria-live="polite">Use Chrome or Edge on a computer with a data-capable USB cable. Click Connect, then choose the ESP32 port.</p>
             <div class="esp-frame" id="esp-usb-frame-wrap">
               <img id="esp-usb-frame" alt="" hidden />
               <p id="esp-usb-frame-msg" class="muted">USB camera is not connected.</p>
@@ -205,15 +204,15 @@
           </section>
 
           <details class="card esp-setup">
-            <summary>One-time setup</summary>
+            <summary>For device administrators: prepare firmware once</summary>
+            <p class="muted esp-small-text">End users do not need Arduino IDE. An administrator must prepare each board once before its first USB live view. The original recorder sketch sends media over Wi-Fi; it does not stream media over USB.</p>
+            <button id="esp-firmware" type="button" class="secondary">Download administrator firmware package</button>
             <ol>
-              <li>Download the firmware add-on ZIP. It contains direct USB live view as well as the cloud add-on, a patch utility and written instructions. It contains no Wi-Fi passwords.</li>
-              <li>Run the patch utility on your local copy of the supplied ESP32-CAM sketch, or follow the manual instructions.</li>
-              <li>Flash the board once using Arduino IDE. This step is still required; Concap cannot flash it for you. After flashing, USB live view can work without Wi-Fi pairing.</li>
-              <li>Open the board's local USB Serial Monitor and enter your Wi-Fi details and the one-time setup command. Wi-Fi passwords are never entered into Concap.</li>
-              <li>After that, the board talks to Concap over direct Wi-Fi with HTTPS certificate checks and no inbound ports — no nearby computer needed.</li>
+              <li>Use the supplied patch utility on the original <code>.ino</code> file to create a separate Concap firmware copy. It does not change the original sketch.</li>
+              <li>Flash that copy to the board once using Arduino IDE with USB CDC enabled. This administrator step is needed because the board's firmware must understand the USB camera/audio stream.</li>
+              <li>USB live view then works without Wi-Fi setup or pairing. Configure Wi-Fi and pair only if you also need remote controls or SD-card uploads.</li>
             </ol>
-            <p class="muted esp-small-text">The board stores its own credential, so keep it physically trusted. Hardware behaviour has not been verified from this page; status here reflects only what a paired board reports.</p>
+            <p class="muted esp-small-text">The firmware package contains no Wi-Fi passwords. Physical board streaming has not been verified from this page.</p>
           </details>
         </section>
       </div>
