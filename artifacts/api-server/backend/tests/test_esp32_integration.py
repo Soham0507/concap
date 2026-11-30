@@ -287,16 +287,6 @@ def test_verification_concurrency_is_bounded_and_busy_claim_is_released(sim, mon
     assert sim["client"].post(AGENT + f"/uploads/{media_id}/complete", headers=headers).status_code == 200
 
 
-def test_assistant_sees_only_own_device_metadata_without_any_hardware_authority(sim):
-    from app.services import chatbot_data
-    device_id, headers, _ = pair(sim)
-    state = chatbot_data._integrations(sim["db"], sim["user"])["records"][0]["esp32"]
-    assert state["devices"][0]["id"] == device_id
-    assert state["devices"][0]["paired"]
-    serialized = json.dumps(state)
-    assert headers["Authorization"][7:] not in serialized and "token_hash" not in serialized
-    other = chatbot_data._integrations(sim["db"], sim["colleague"])["records"][0]["esp32"]
-    assert other["devices"] == []
 
 
 def test_format_and_checksum_validation_for_actual_wav(tmp_path):

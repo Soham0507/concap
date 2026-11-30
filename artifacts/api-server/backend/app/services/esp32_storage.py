@@ -13,7 +13,7 @@ from urllib.parse import quote, urlsplit
 
 import certifi
 
-from .app_branding_storage import _root, _session
+from .private_object_storage import _root, _session
 
 PREFIX = "esp32-object:"
 LIMITS = {"audio": 500 * 1024 * 1024, "video": 1024 * 1024 * 1024, "snapshot": 2 * 1024 * 1024}
