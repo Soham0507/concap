@@ -84,7 +84,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / (args.output.name + ".ino")).write_text(updated, encoding="utf-8")
     directory = Path(__file__).resolve().parent
-    for name in ("concap_cloud.h", "concap_transfer.h", "README.md", "PROTOCOL.md"):
+    for name in ("concap_cloud.h", "concap_transfer.h", "concap_setup.h", "README.md", "PROTOCOL.md"):
         shutil.copyfile(directory / name, args.output / name)
     print("Created a separate Concap sketch. Hardcoded network credentials were replaced with private board configuration.")
     print("Open the new .ino in Arduino IDE, follow README.md, and configure the board over USB.")

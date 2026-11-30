@@ -91,8 +91,14 @@ user to confirm permission to transfer/process audio and images.
 One-time setup: download the add-on ZIP, run its patch utility on the user's local
 copy of the supplied sketch (or follow manual instructions), and flash using
 Arduino IDE. USB live view works after this flash without Wi-Fi setup or cloud
-pairing. Configure Wi-Fi/pairing through the board's local USB Serial Monitor
-only for cloud controls, SD uploads and remote access.
+pairing. For cloud controls, SD uploads and remote access, configure Wi-Fi and
+pairing either through the board's local USB Serial Monitor, or through its
+phone-friendly setup page (`concap_setup.h`, served at `http://192.168.4.1:8080`
+on the board's own fallback hotspot) — same two pieces of information
+(Wi-Fi SSID/password, `concap_url`/`pairing_code`), same validation, just
+entered through a web form instead of typed JSON. Device administrators give
+the hotspot a known password once (`{"hotspot_password":"..."}` over Serial)
+so non-technical users can reach that page.
 The firmware add-on verifies HTTPS certificates; it does not expose inbound ports
 or require port forwarding. Tokens are hashed server-side; the physical device
 stores its own credential in NVS, so the device must be physically trusted.

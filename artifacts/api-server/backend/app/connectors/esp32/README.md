@@ -47,15 +47,55 @@ CA bundle used for HTTPS verification; do not remove the version check or use
   map unless your board differs.
 3. Compile and upload once. **USB live viewing works without Wi-Fi setup or
    pairing** after this flash. To add cloud controls and SD-card uploads, continue
-   with optional Wi-Fi setup. In USB Serial Monitor select **115200 baud** and a
-   newline line ending. Configure Wi-Fi using one JSON line:
+   with optional Wi-Fi setup, using either the phone-friendly form below or the
+   USB Serial Monitor further down. Both end in the same "Concap paired" state.
+
+## Simple Wi-Fi + pairing setup (no computer, no Arduino IDE)
+
+Meant for a non-technical person setting a device up at a venue. One thing
+must be done ahead of time by whoever flashes the boards:
+
+- **Before shipping/handing out a device**, give its local hotspot a password
+  you can tell people, by sending one line through USB Serial Monitor once:
+  ```
+  {"hotspot_password":"<a password you choose, 8-63 characters>"}
+  ```
+  Restart the board to use it, and write that password (and the hotspot name,
+  **Concap-ESP32**) on the device or in its instructions. Skip this and the
+  hotspot keeps a random password nobody can read back.
+
+From then on, anyone can set the device up:
+
+1. Power on the board. If it has no Wi-Fi saved yet (or can't reach the one it
+   has), it offers its own Wi-Fi network, **Concap-ESP32**.
+2. On a phone or laptop, join that Wi-Fi network using the password from
+   above, then open **`http://192.168.4.1:8080`** in a browser.
+3. On Concap, visit **Integrations → ESP32-CAM → Open device controls**,
+   sign in, add a device, confirm permission, and copy the one-time setup
+   code shown there.
+4. On the device's setup page, enter the venue's Wi-Fi name and password,
+   paste the copied setup code, and tap **Save and restart**. The board
+   restarts, joins that Wi-Fi, and pairs itself — no further steps.
+5. Wait for **Online** on Concap's ESP32-CAM page. A phone or computer is no
+   longer needed for everyday use.
+
+This page is served over the device's own local network only, the same trust
+boundary as its existing local recorder UI — never over the internet.
+
+## USB Serial Monitor setup (alternative)
+
+Prefer typing JSON directly, or setting Wi-Fi and pairing as two separate
+steps? In USB Serial Monitor select **115200 baud** and a newline line
+ending.
+
+1. Configure Wi-Fi using one JSON line:
    ```
    {"wifi_ssid":"<your Wi-Fi name>","wifi_password":"<your Wi-Fi password>"}
    ```
    Enter real values **only on your own computer's private USB Serial Monitor**,
    not in Concap, chat, screenshots or source control. The board saves its settings
    locally and restarts. Setup values are not echoed by this add-on.
-4. For cloud controls, visit **Integrations → ESP32-CAM → Open device controls** on Concap. Sign into
+2. For cloud controls, visit **Integrations → ESP32-CAM → Open device controls** on Concap. Sign into
    your own account, add a device and confirm permission to transfer/process its
    audio and images. Copy the one-time setup line shown there and send it through
    USB Serial Monitor:
@@ -65,7 +105,7 @@ CA bundle used for HTTPS verification; do not remove the version check or use
    Use your actual HTTPS site **origin**, with no path, query or port-forwarding.
    Pairing codes expire after ten minutes and work only once. The device must
    have internet access for certificate verification and NTP time.
-5. Wait for "Concap paired" in Serial Monitor and **Online** on the site. A USB
+3. Wait for "Concap paired" in Serial Monitor and **Online** on the site. A USB
    computer is no longer needed for everyday use; the board still needs power,
    Wi-Fi and internet.
 
@@ -148,3 +188,11 @@ flashed or that all sensors, SD timing, PSRAM and network throughput work togeth
 After flashing, verify pairing, preview/listen, start/stop for each recording
 mode, snapshot, upload, analysis, network loss, restart and disconnect on your
 actual hardware. Keep the original local sketch as a rollback copy.
+
+The phone-friendly setup page (`concap_setup.h`, port 8080) has not been
+verified on real hardware here either — only read for correctness and checked
+against the existing, tested Serial Monitor path it mirrors. Before relying on
+it, confirm on an actual board that: the setup page loads over the device's
+hotspot, Wi-Fi and a pasted setup code are both applied correctly, the restart
+reconnects and pairs on its own, and the page does not interfere with the
+existing local recorder UI or USB live view.

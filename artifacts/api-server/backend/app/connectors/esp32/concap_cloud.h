@@ -261,6 +261,7 @@ static void ccReadFiles() {
 }
 
 #include "concap_transfer.h"
+#include "concap_setup.h"
 
 static bool ccExecute(const String &action, JsonObject payload, String &error) {
   bool ok = false;
@@ -444,8 +445,12 @@ void concapPrepare() {
     uint8_t random[16]; esp_fill_random(random, sizeof random);
     ccPrefs.putString("hotspot", ccHex(random, sizeof random));
   }
+  ccSetupApplyPending();
 }
 void concapBegin() {
+  // Independent of PSRAM/cloud controls below: lets a device still be
+  // configured over the web form even when cloud recording can't run.
+  ccSetupBegin();
   if (!psramFound() || !ccAudioBuffer || !ccStateMutex) {
     Serial.println("Concap cloud controls need working OPI PSRAM. Local recorder controls remain available.");
     return;
@@ -516,5 +521,6 @@ void concapLoop() {
     } else Serial.println("Unknown setup command. No values were echoed.");
     input.clear();
   }
+  ccSetupLoop();
   ccUsbLiveLoop();
 }

@@ -356,7 +356,7 @@ def test_firmware_bundle_has_no_account_specific_credentials(sim):
     assert response.status_code == 200 and "no-store" in response.headers["Cache-Control"]
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         names = archive.namelist()
-        assert len(names) == 5 and all(n.startswith("concap-esp32/") for n in names)
+        assert len(names) == 6 and all(n.startswith("concap-esp32/") for n in names)
         cloud = archive.read("concap-esp32/concap_cloud.h").decode()
         assert "useBuiltinCACertBundle()" in cloud
         assert 'setInsecure();' not in cloud

@@ -276,7 +276,7 @@ def firmware(user: User = Depends(require_user)):
     directory = Path(__file__).resolve().parents[1] / "connectors" / "esp32"
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name in ("concap_cloud.h", "concap_transfer.h", "install.py", "README.md", "PROTOCOL.md"):
+        for name in ("concap_cloud.h", "concap_transfer.h", "concap_setup.h", "install.py", "README.md", "PROTOCOL.md"):
             archive.write(directory / name, "concap-esp32/" + name)
     return Response(output.getvalue(), media_type="application/zip",
                     headers={"Cache-Control": "no-store",
